@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../postgresql_modified_for_babelfish"
+		}
+	],
+	"settings": {
+		"powershell.cwd": "docker-babelfishpg"
+	}
+}
