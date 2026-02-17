@@ -1,3 +1,4 @@
+#!/bin/bash
 # restore_babelfish.sh - Restore Babelfish T-SQL Database
 # Make script executable (if needed)
 # chmod +x restore_babelfish.sh
@@ -36,8 +37,10 @@ DESCRIPTION:
 
     The script checks for database name conflicts before restoring. If a database
     with the same name exists on the target server, the restore will fail.
+    In newer Babelfish versions (post 2023), you can manually rename the conflicting
+    database first using T-SQL: ALTER DATABASE existing_db RENAME TO existing_db_old
 
-    After the restore, be sure to run the T-SQL script 'Babelfish-Runbook\babelfish_identity_reset.sql' to reset the table identity values.
+    After the restore, be sure to reset the table identity values.
 
 ARGUMENTS:
     BBF_DATABASE_NAME   Name of the Babelfish T-SQL database to restore
@@ -158,6 +161,7 @@ fi
 
 # Auto-discover backup files if not specified
 if [[ -z "$ROLES_FILE" || -z "$DB_FILE" ]]; then
+    BACKUP_BASE_DIR="./bbf_backups"
     DB_BACKUP_DIR="$BACKUP_BASE_DIR/$BBF_DATABASE_NAME"
     
     if [[ ! -d "$DB_BACKUP_DIR" ]]; then
@@ -215,9 +219,22 @@ if ! psql --host="$RESTORE_HOST" --port="$PGPORT" --dbname="$PGDATABASE" --usern
     exit 3
 fi
 
-# Check if target is a Babelfish cluster and if database already exists
+# Check if target is a Babelfish cluster and if database exists
 echo "Checking target cluster and database status..."
-DB_CHECK_RESULT=$(psql --host="$RESTORE_HOST" --port="$PGPORT" --dbname="$PGDATABASE" --username="$PGUSER" -t -c "SELECT name FROM sys.databases WHERE name = '$BBF_DATABASE_NAME';" 2>&1)
+
+# First verify that $PGDATABASE exists
+echo "Verifying target database exists..."
+if ! psql --host="$RESTORE_HOST" --port="$PGPORT" --username="$PGUSER" -lqt | cut -d \| -f 1 | grep -qw "$PGDATABASE"; then
+    echo "✗ Target database '$PGDATABASE' does not exist" >&2
+    echo ""
+    echo "Available databases:"
+    psql --host="$RESTORE_HOST" --port="$PGPORT" --username="$PGUSER" -l
+    exit 3
+fi
+
+# Now check Babelfish/T-SQL view (case insensitive)
+echo "Checking Babelfish databases..."
+DB_CHECK_RESULT=$(psql --host="$RESTORE_HOST" --port="$PGPORT" --dbname="$PGDATABASE" --username="$PGUSER" -t -c "SELECT name FROM sys.databases WHERE LOWER(name) = LOWER('$BBF_DATABASE_NAME');" 2>&1)
 
 if echo "$DB_CHECK_RESULT" | grep -q "relation.*sys.databases.*does not exist"; then
     echo "✗ Target server is not a Babelfish cluster (sys.databases not found)" >&2
@@ -227,13 +244,18 @@ elif echo "$DB_CHECK_RESULT" | grep -q "ERROR\|FATAL"; then
     exit 3
 fi
 
-# Clean the result and check if database exists
+# Clean the result and check if database exists in T-SQL view
 DB_EXISTS=$(echo "$DB_CHECK_RESULT" | tr -d ' \n')
 if [[ -n "$DB_EXISTS" ]]; then
     echo "✗ Database '$BBF_DATABASE_NAME' already exists on target cluster" >&2
     echo ""
     echo "Current user databases on target:"
     psql --host="$RESTORE_HOST" --port="$PGPORT" --dbname="$PGDATABASE" --username="$PGUSER" -c "SELECT name AS \"Current user databases\" FROM sys.databases WHERE database_id > 4;" 2>/dev/null
+    echo ""
+    echo "NOTE: In newer Babelfish versions, you can rename the existing database using T-SQL:"
+    echo "  1> ALTER DATABASE $BBF_DATABASE_NAME RENAME TO ${BBF_DATABASE_NAME}_old"
+    echo "  2> go"
+    echo "  Then run this restore script again."
     exit 4
 fi
 
@@ -252,6 +274,8 @@ RESTORE_OUTPUT=$($TIME_CMD psql --host="$RESTORE_HOST" \
                               --file "$ROLES_FILE" 2>&1)
 
 RESTORE_EXIT_CODE=$?
+
+echo "$RESTORE_OUTPUT" > restore_roles_output.log
 
 # Check for version mismatch errors
 if echo "$RESTORE_OUTPUT" | grep -q "RAISE"; then
@@ -278,7 +302,7 @@ RESTORE_OUTPUT=$($TIME_CMD pg_restore --host="$RESTORE_HOST" \
                                      "$DB_FILE" 2>&1)
 
 RESTORE_EXIT_CODE=$?
-
+echo "$RESTORE_OUTPUT" > restore_output.log
 # Check for version mismatch errors
 if echo "$RESTORE_OUTPUT" | grep -q "RAISE"; then
     echo "✗ Version mismatch or compatibility error during restore:" >&2

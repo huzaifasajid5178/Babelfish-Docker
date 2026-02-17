@@ -9,11 +9,11 @@ services:
       # Mount workspace
       - ..:/workspace:cached
       # Persist Babelfish data
-      - babelfish-data:/var/lib/babelfish/data
+      - babelfish-data:/var/lib/bbf/data
       # Persist backup directory (Docker named volume)
-      - babelfish-backups:/var/lib/babelfish/bbf_backups
+      - babelfish-backups:/var/lib/babelfish/babelfish_backups
       # Windows-accessible backup directory (host mount - from .env file)
-      - ${BBF_HOST_BACKUP_PATH}:/var/lib/babelfish/windows_backups:rw
+      - ${BBF_HOST_BACKUP_PATH}:/var/lib/bbf/windows_backups:rw
     environment:
       # PostgreSQL/Babelfish connection settings (from .env file)
       - PGHOST=${PGHOST}
