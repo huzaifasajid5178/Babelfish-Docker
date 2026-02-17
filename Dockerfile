@@ -23,10 +23,6 @@ RUN apt update && apt install -y --no-install-recommends\
 	gnupg2 unixodbc-dev net-tools unzip wget\
 	postgresql-client-common postgresql-common git
 
-RUN echo "y" | /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
-RUN apt update && apt install -y --no-install-recommends\
-	postgresql-client-17
-
 # Download babelfish sources
 WORKDIR /workplace
 

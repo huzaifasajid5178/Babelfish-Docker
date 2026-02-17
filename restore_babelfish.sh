@@ -282,6 +282,10 @@ if echo "$RESTORE_OUTPUT" | grep -q "RAISE"; then
     echo "✗ Version mismatch or compatibility error during restore:" >&2
     echo "$RESTORE_OUTPUT" >&2
     exit 6
+elif echo "$RESTORE_OUTPUT" | grep -q "already exists"; then
+    echo "✗ Failed to apply roles" >&2
+    echo "$RESTORE_OUTPUT" >&2
+    exit 7
 elif [[ $RESTORE_EXIT_CODE -ne 0 ]]; then
     echo "✗ Failed to apply roles" >&2
     echo "$RESTORE_OUTPUT" >&2
