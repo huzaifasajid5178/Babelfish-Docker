@@ -44,6 +44,7 @@ fi
 USERNAME=${ADMIN_USERNAME:-babelfish_admin}
 PASSWORD=${ADMIN_PASSWORD:-Dev2024_BabelfishSecure!}
 DATABASE=${ADMIN_DATABASE:-babelfish_db}
+PGSQL_FILE=${PGSQL_FILE:-/create_immutable_functions.pgsql}
 MIGRATION_MODE=${MIGRATION_MODE:-multi-db}
 
 # Populate argument values from command
@@ -135,7 +136,10 @@ SELECT pg_reload_conf();
 ALTER DATABASE ${DATABASE} SET babelfishpg_tsql.migration_mode = 'multi-db';
 SELECT pg_reload_conf();
 CALL SYS.INITIALIZE_BABELFISH('${USERNAME}');
+CREATE ROLE dbo WITH SUPERUSER CREATEDB CREATEROLE INHERIT;
 EOF"
+	echo "Executing post-initialization scripts..."
+	su - postgres -c "${BABELFISH_BIN}/psql -U postgres -d ${DATABASE} -f ${PGSQL_FILE}"
 	echo "Babelfish initialization complete!"
 	su - postgres -c "${BABELFISH_BIN}/pg_ctl -D ${BABELFISH_DATA}/ stop"
 else

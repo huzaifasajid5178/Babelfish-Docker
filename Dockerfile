@@ -122,7 +122,7 @@ WORKDIR /workplace/postgresql_modified_for_babelfish
 RUN git checkout ${BABELFISH_TAG}
 
 # Install additional build dependencies for BabelfishDump
-RUN apt-get update && apt-get install -y \
+RUN apt update && apt install -y \
     rpm \
 
 	liblz4-dev \
@@ -153,7 +153,7 @@ ENV BABELFISH_HOME=/opt/babelfish
 ENV POSTGRES_USER_HOME=/var/lib/babelfish
 
 # Install dos2unix first
-RUN apt-get update && apt-get install -y dos2unix && rm -rf /var/lib/apt/lists/*
+RUN apt update && apt install -y dos2unix && rm -rf /var/lib/apt/lists/*
 
 # Copy binaries and scripts to run stage
 WORKDIR ${BABELFISH_HOME}
@@ -186,7 +186,7 @@ RUN mkdir -p ${BABELFISH_DATA}
 VOLUME ${BABELFISH_DATA}
 
 # Install and configure SSH
-RUN apt-get update && apt-get install -y openssh-server
+RUN apt update && apt install -y openssh-server
 RUN mkdir /var/run/sshd
 RUN echo 'root:postgres' | chpasswd
 RUN sed -i 's/#PermitRootLogin prohibit-password/PermitRootLogin yes/' /etc/ssh/sshd_config
@@ -212,4 +212,5 @@ EXPOSE 5432
 
 # Set entry point
 COPY start.sh /
+COPY create_immutable_functions.pgsql /
 ENTRYPOINT [ "/start.sh" ]
